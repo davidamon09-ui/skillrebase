@@ -36,7 +36,8 @@ function meta(bytes) {
   const front = string(bytes)?.match(/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
   if (!front) throw Error('Invalid SKILL.md front matter.');
   const info = yaml(front[1], { schema: 'core', maxAliasCount: 0, logLevel: 'error' });
-  if (typeof info?.name !== 'string' || !key(info.name)) throw Error('Missing name in front matter.');
+  if (typeof info?.name !== 'string' || !key(info.name))
+    throw Error('Missing name in front matter.');
   return info;
 }
 export function catalog(entries) {
@@ -164,7 +165,8 @@ export function plan(local, incoming, base) {
     const all = new Set([...l.keys(), ...r.keys(), ...b.keys()]);
     const folded = new Set();
     for (const file of [...all].sort()) {
-      if (folded.has(fold(file))) throw Error('Case-insensitive path collision – ' + name + '/' + file);
+      if (folded.has(fold(file)))
+        throw Error('Case-insensitive path collision – ' + name + '/' + file);
       folded.add(fold(file));
       const L = l.get(file),
         R = r.get(file),
@@ -213,7 +215,8 @@ export function resolved(rows) {
     const bytes = r[r.choice];
     if (!bytes && !['local', 'incoming'].includes(r.choice)) throw Error('Missing draft.');
     if (!bytes) continue;
-    if (!allowed(r.path) || folded.has(fold(r.path))) throw Error('Invalid export path – ' + r.path);
+    if (!allowed(r.path) || folded.has(fold(r.path)))
+      throw Error('Invalid export path – ' + r.path);
     if (r.file === 'SKILL.md' && meta(bytes).name !== r.name)
       throw Error('Skill name mismatch – ' + r.path);
     result.set(r.path, bytes);

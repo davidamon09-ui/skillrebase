@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { catalog, plan, allowed, summary } from './core.mjs';
+import { audit } from './audit.mjs';
 function read(root) {
   if (fs.lstatSync(root).isSymbolicLink()) throw Error('Choose a directory, not a symlink.');
   const data = [],
@@ -30,18 +31,28 @@ try {
   const args = process.argv.slice(2);
   if (args.length < 2 || args.length > 3) throw Error('node cli.mjs LOCAL INCOMING [BASE]');
   const cats = args.map(read);
-  const rows = plan(...cats);
+  const rows = plan(...cats),
+    findings = audit(rows);
   console.log(
     JSON.stringify(
       {
-        sources: cats.map((c) => ({ skills: c.skills.size, warnings: c.warnings, ignored: c.ignored })),
+        sources: cats.map((c) => ({
+          skills: c.skills.size,
+          warnings: c.warnings,
+          ignored: c.ignored,
+        })),
         files: summary(rows),
+        findings,
       },
       null,
       2,
     ),
   );
-  if (rows.some((r) => !r.choice) || cats.some((c) => c.warnings.length || c.ignored.length))
+  if (
+    findings.length ||
+    rows.some((r) => !r.choice) ||
+    cats.some((c) => c.warnings.length || c.ignored.length)
+  )
     process.exitCode = 1;
 } catch (e) {
   console.error(e.message);

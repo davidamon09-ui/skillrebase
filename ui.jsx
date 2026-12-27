@@ -56,7 +56,9 @@ export function zip(name, entries) {
 export async function read(file, max = 10e6) {
   if (!file || file.size > max) throw Error('File is missing or larger than ' + max / 1e6 + ' MB.');
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      await file.arrayBuffer(),
+    );
   } catch {
     throw Error('Save as UTF-8 – ' + file.name);
   }
@@ -206,7 +208,9 @@ export function Frame({
               {demo ? 'Sample project' : 'Your files'}
             </span>
             <span className="muted text-[13px]">
-              {demo ? 'Try the sample or open your own files' : 'Your original files stay untouched'}
+              {demo
+                ? 'Try the sample or open your own files'
+                : 'Your original files stay untouched'}
             </span>
           </div>
           <button className="link" onClick={() => ask(true)}>
@@ -236,16 +240,25 @@ export function Frame({
           {children}
         </motion.div>
         <footer className="spread text-[12px] muted mt-6 pt-4 stripe">
-          <span>{name} 0.1.0 &nbsp; / &nbsp; Offline · No uploads</span>
-          <span>Download before closing this tab. Changes are kept in memory.</span>
+          <span>{name} 0.2.0 &nbsp; / &nbsp; Local processing</span>
+          <span>
+            <a
+              className="link"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={'https://github.com/davidamon09-ui/' + name.toLowerCase()}
+            >
+              Source &amp; offline download
+            </a>
+          </span>
         </footer>
       </div>
       {how && (
         <Modal title={'Using ' + name} close={() => setHow(false)}>
           {help}
           <p className="muted text-sm">
-            Your browser processes files locally. Closing this tab clears the session. Review exports
-            before sharing.
+            Your browser processes files locally. Only explicitly saved data persists here. Review
+            exports before sharing.
           </p>
           <details className="text-sm">
             <summary>Software licenses</summary>
@@ -292,7 +305,9 @@ export function Drop({ accept, onFiles, id, label, detail, kind }) {
         setOver(false);
         onFiles([...e.dataTransfer.files]);
       }}
-      className={'hero-pane rounded-2xl pads relative ' + (over ? 'ring-4 ring-[var(--light)]' : '')}
+      className={
+        'hero-pane rounded-2xl pads relative ' + (over ? 'ring-4 ring-[var(--light)]' : '')
+      }
     >
       <svg
         viewBox="0 0 300 68"

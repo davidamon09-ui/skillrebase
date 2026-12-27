@@ -50,8 +50,8 @@ const notices = [
 ].join('\n\n');
 const html =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'\">" +
-  '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src https://api.github.com; object-src 'none'; media-src blob:; base-uri 'none'; form-action 'none'\">" +
+  '<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
   name +
   '</title><style>' +
   css +
@@ -65,6 +65,7 @@ const html =
   js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script') +
   '</script></body></html>';
 fs.writeFileSync('release/' + name + '.html', html);
+fs.writeFileSync('release/index.html', html);
 const dest = 'release/skills/' + dir;
 fs.mkdirSync(dest + '/scripts', { recursive: true });
 fs.copyFileSync('skill.md.txt', dest + '/SKILL.md');

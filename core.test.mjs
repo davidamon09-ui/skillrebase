@@ -99,3 +99,103 @@ test('CRLF, repeated identical changes and adjacent edits', () => {
 test('file/folder conflicts block export', () => {
   assert.throws(() => resolved(plan(make(base, { logs: 'a' }), make(base, { 'logs/1': 'x' }))));
 });
+import { audit, isScript } from './audit.mjs';
+import { repository, fetchUpdate } from './github.mjs';
+test('confirmed deletion warns about a missing reference until restored', () => {
+  const source = head + 'Read [style](references/style.md#sizes)\n';
+  const l = make(source, { 'references/style.md': 'Hello' });
+  const rows = plan(l, make(source), l);
+  const deleted = rows.find((r) => r.file === 'references/style.md');
+  deleted.choice = 'incoming';
+  const [warning] = audit(rows);
+  assert.equal(warning.line, 5);
+  assert.equal(warning.target, 'text-team/references/style.md');
+  deleted.choice = 'local';
+  assert.deepEqual(audit(rows), []);
+});
+test('relative assets, code blocks, fragments and external links', () => {
+  const sample = make(
+    head +
+      '[a](#heading) [test](https://example.test/) [m](notes/read.md) \n~~~md\n[x](fake.html)\n~~~\n`[y](also-fake)`\n',
+    { 'notes/read.md': '[go](../assets/a%20b.txt)', 'assets/a b.txt': 'present' },
+  );
+  assert.deepEqual(audit(plan(sample, sample)), []);
+});
+test('conflicting time formats, explicit language and opposing directives point at both files', () => {
+  const a = make(head + 'Format MM:SS\nLanguage: English\nNever upload files.\n', {
+    'references/next.md': 'HH:MM:SS\nLanguage: German\nAlways upload files.',
+  });
+  const hits = audit(plan(a, a));
+  assert.equal(hits.length, 3);
+  assert.ok(hits.every((x) => x.otherPath === 'text-team/SKILL.md' && x.line));
+});
+test('check both new scripts and revised executable bytes, ignoring retained local scripts', () => {
+  const l = make(base, { 'scripts/one': 'draft' });
+  const r = make(base, { 'scripts/one': 'revised', 'two.py': 'pass' });
+  const rows = plan(l, r, l);
+  assert.equal(audit(rows).length, 2);
+  rows.find((r) => r.file === 'scripts/one').choice = 'local';
+  assert.equal(audit(rows).length, 1);
+  assert.ok(isScript('runner', encode('#!/bin/sh\n')));
+});
+const hash = 'f'.repeat(40);
+function repoFixture(paths, flags = {}) {
+  const calls = [];
+  const tree = Object.entries(paths).map(([path, data]) => ({
+    type: 'blob',
+    mode: path.endsWith('link') ? '120000' : '100644',
+    path,
+    size: encode(data).length,
+    sha: hash,
+  }));
+  const request = async (url, opts) => {
+    calls.push(url);
+    assert.equal(opts.credentials, 'omit');
+    assert.equal(opts.redirect, 'error');
+    if (url.includes('/trees/')) return Response.json({ tree, sha: hash, ...flags });
+    return new Response(encode(base));
+  };
+  return { calls, request };
+}
+test('GitHub import stays in one repository and fetches immutable selected blobs', async () => {
+  const { calls, request } = repoFixture({
+    'skills/text-team/SKILL.md': base,
+    'skills/text-team/link': 'no',
+    'other/SKILL.md': 'no',
+    'skills/text-team/.env': 'no',
+  });
+  const result = await fetchUpdate(
+    'https://github.com/editor/review',
+    'skills/text-team',
+    'main',
+    request,
+  );
+  assert.equal(result.skills.size, 1);
+  assert.equal(result.ignored.length, 2);
+  assert.deepEqual(calls, [
+    'https://api.github.com/repos/editor/review/git/trees/main?recursive=1',
+    'https://api.github.com/repos/editor/review/git/blobs/' + hash,
+  ]);
+});
+test('refuse invalid GitHub paths, truncated trees, large imports and API failures', async () => {
+  for (const bad of [
+    'a/..',
+    'https://example.test/a/b',
+    'user:token@github.com/a/b',
+    'a/b?token',
+    'a/b/tree/main',
+  ])
+    assert.throws(() => repository(bad));
+  const paths = { 'SKILL.md': base };
+  await assert.rejects(fetchUpdate('a/b', '../secrets', 'main', repoFixture(paths).request));
+  await assert.rejects(
+    fetchUpdate('a/b', '', 'main', repoFixture(paths, { truncated: true }).request),
+    /Incomplete/,
+  );
+  await assert.rejects(
+    fetchUpdate('a/b', '', 'main', async () => new Response('', { status: 403 })),
+    /403/,
+  );
+  for (let i = 0; i < 40; i++) paths['r' + i] = base;
+  await assert.rejects(fetchUpdate('a/b', '', 'main', repoFixture(paths).request), /40 files/);
+});
